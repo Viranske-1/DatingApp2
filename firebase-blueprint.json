@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Public and private user information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user ID" },
+        "name": { "type": "string", "description": "User's display name" },
+        "age": { "type": "number", "description": "User's age" },
+        "role": { "type": "string", "description": "User's job title or role" },
+        "bio": { "type": "string", "description": "User's biography" },
+        "imageUrl": { "type": "string", "description": "Primary profile photo URL" },
+        "interests": { "type": "array", "items": { "type": "string" }, "description": "User's interests" },
+        "location": { "type": "string", "description": "User's location" },
+        "email": { "type": "string", "format": "email", "description": "User's private email" },
+        "musicUrl": { "type": "string", "description": "URL of the AI generated profile music" },
+        "videoUrl": { "type": "string", "description": "URL of the AI generated profile video" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the profile was created" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "A match between two users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique match ID" },
+        "users": { "type": "array", "items": { "type": "string" }, "description": "UIDs of the two matched users" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the match occurred" }
+      },
+      "required": ["id", "users", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique message ID" },
+        "matchId": { "type": "string", "description": "The ID of the match this message belongs to" },
+        "senderId": { "type": "string", "description": "The UID of the sender" },
+        "text": { "type": "string", "description": "The message text" },
+        "imageUrl": { "type": "string", "description": "Optional image URL in the message" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the message was sent" }
+      },
+      "required": ["id", "matchId", "senderId", "text", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles"
+    },
+    "/matches/{matchId}": {
+      "schema": "Match",
+      "description": "Matches between users"
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a match"
+    }
+  }
+}

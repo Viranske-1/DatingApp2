@@ -1,0 +1,5 @@
+{
+  "name": "Spark Dating",
+  "description": "A modern, elegant dating platform for meaningful connections.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"]
+}

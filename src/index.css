@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #ec5b13;
+  --color-brand-wine: #321c1a;
+  --color-brand-rose: #f28b82;
+  --color-brand-rose-dark: #c2185b;
+  --color-brand-blush: #c89893;
+  --color-brand-deep: #221311;
+  --color-background-light: #f8f6f6;
+  --color-background-dark: #221610;
+
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background-light text-brand-deep font-sans;
+  }
+}
+
+@layer utilities {
+  .bg-glass {
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+}

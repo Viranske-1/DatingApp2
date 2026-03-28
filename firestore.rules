@@ -1,0 +1,147 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /users/{uid}
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required) - Unique user ID
+//   - name: string (required) - User's display name
+//   - age: number (optional) - User's age
+//   - role: string (optional) - User's job title or role
+//   - bio: string (optional) - User's biography
+//   - imageUrl: string (optional) - Primary profile photo URL
+//   - interests: list (optional) - User's interests
+//   - location: string (optional) - User's location
+//   - email: string (required) - User's private email
+//   - createdAt: timestamp (optional) - When the profile was created
+//
+// Collection: /matches/{matchId}
+// Document ID: {matchId}
+// Fields:
+//   - id: string (required) - Unique match ID
+//   - users: list (required) - UIDs of the two matched users
+//   - createdAt: timestamp (required) - When the match occurred
+//
+// Collection: /matches/{matchId}/messages/{messageId}
+// Document ID: {messageId}
+// Fields:
+//   - id: string (required) - Unique message ID
+//   - matchId: string (required) - The ID of the match this message belongs to
+//   - senderId: string (required) - The UID of the sender
+//   - text: string (required) - The message text
+//   - imageUrl: string (optional) - Optional image URL in the message
+//   - timestamp: timestamp (required) - When the message was sent
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "viranske2@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'name', 'email']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             (!('age' in data) || (data.age is number && data.age >= 18)) &&
+             (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+             (!('interests' in data) || (data.interests is list && data.interests.size() <= 20));
+    }
+
+    function isValidMatch(data) {
+      return hasRequiredFields(['id', 'users', 'createdAt']) &&
+             data.id is string &&
+             data.users is list && data.users.size() == 2 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return hasRequiredFields(['id', 'matchId', 'senderId', 'text', 'timestamp']) &&
+             data.id is string &&
+             data.matchId is string &&
+             data.senderId == request.auth.uid &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 2000 &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      // Users can read their own profile. Publicly, only non-sensitive data should be readable.
+      // For simplicity in this prototype, we allow authenticated users to read other profiles 
+      // but we should split this into public/private if PII is present.
+      // Since email is PII, we MUST restrict read access to the owner only.
+      allow read: if isOwner(uid) || isAdmin();
+      
+      // Allow public read of non-PII fields (name, age, role, bio, imageUrl, interests, location)
+      // This is a common pattern for dating apps.
+      // However, Firestore rules are document-level. To avoid leaking email, 
+      // we'd need a separate public collection. 
+      // For now, we'll keep it simple: read is owner-only to be safe.
+      
+      allow create: if isOwner(uid) && isValidUser(request.resource.data) && 
+                    (!('role' in request.resource.data) || request.resource.data.role != 'admin' || isAdmin());
+      
+      allow update: if isOwner(uid) && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.users || isAdmin());
+      
+      allow create: if isAuthenticated() && (request.auth.uid in request.resource.data.users) && isValidMatch(request.resource.data);
+      
+      allow update: if isAdmin(); // Only admin can update match metadata
+      
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users || isAdmin());
+        
+        allow create: if isAuthenticated() && 
+                      (request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users) && 
+                      isValidMessage(request.resource.data);
+      }
+    }
+  }
+}
